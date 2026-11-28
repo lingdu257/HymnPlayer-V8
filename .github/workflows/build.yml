@@ -1,0 +1,36 @@
+name: Build V8 Android APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Extract project
+        run: unzip -o v8_source.zip -d project
+      - name: Test music timeline
+        working-directory: project
+        run: node tests/core.test.js
+      - name: Install Android SDK and NDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+      - name: Fetch FluidSynth and build audio bridge
+        working-directory: project
+        run: bash tools/prepare-native.sh
+      - name: Compile APK
+        working-directory: project
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HymnPlayer-V8-arm64
+          path: project/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
