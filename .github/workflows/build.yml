@@ -21,10 +21,13 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Extract project
-        run: unzip -o v8_1_source.zip -d project
+        run: unzip -o v8_2_source.zip -d project
       - name: Test music timeline
         working-directory: project
-        run: node tests/core.test.js
+        run: |
+          node tests/core.test.js
+          node tests/merge82.test.js
+          node --check app/src/main/assets/ui.js
       - name: Install Android SDK and NDK
         shell: bash
         run: |
@@ -57,12 +60,15 @@ jobs:
               assert 'lib/arm64-v8a/libhymnbridge.so' in z.namelist()
               assert 'lib/arm64-v8a/libfluidsynth.so' in z.namelist()
               assert 'assets/licenses/MuseScore_General_License.md' in z.namelist()
+              assert 'assets/themes.js' in z.namelist()
+              assert 'assets/core.js' in z.namelist()
+              assert 'assets/ui.js' in z.namelist()
               print('SF3 SHA256:',hashlib.sha256(data).hexdigest())
           print('APK size:',apks[0].stat().st_size,'bytes')
           PY
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HymnPlayer-V8.1-Bundled-arm64
+          name: HymnPlayer-V8.2-Bundled-arm64
           path: project/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
