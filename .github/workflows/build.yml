@@ -21,7 +21,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Extract project
-        run: unzip -o v8_2_source.zip -d project
+        run: unzip -o v8_2_1_source.zip -d project
       - name: Test music timeline
         working-directory: project
         run: |
