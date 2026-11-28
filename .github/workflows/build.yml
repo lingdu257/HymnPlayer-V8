@@ -12,25 +12,57 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Setup Android SDK tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
       - name: Extract project
-        run: unzip -o v8_source.zip -d project
+        run: unzip -o v8_1_source.zip -d project
       - name: Test music timeline
         working-directory: project
         run: node tests/core.test.js
       - name: Install Android SDK and NDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v sdkmanager
+          sdkmanager --version
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+          test -x "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+      - name: Download and embed MuseScore General SF3
+        working-directory: project
+        run: bash tools/prepare-soundfont.sh
       - name: Fetch FluidSynth and build audio bridge
         working-directory: project
         run: bash tools/prepare-native.sh
       - name: Compile APK
         working-directory: project
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify embedded SoundFont and native libraries
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import hashlib
+          apks=list(Path('project/app/build/outputs/apk/debug').glob('*.apk'))
+          assert len(apks)==1, apks
+          with ZipFile(apks[0]) as z:
+              data=z.read('assets/default.sf3')
+              assert data==Path('project/app/src/main/assets/default.sf3').read_bytes()
+              assert 'lib/arm64-v8a/libhymnbridge.so' in z.namelist()
+              assert 'lib/arm64-v8a/libfluidsynth.so' in z.namelist()
+              assert 'assets/licenses/MuseScore_General_License.md' in z.namelist()
+              print('SF3 SHA256:',hashlib.sha256(data).hexdigest())
+          print('APK size:',apks[0].stat().st_size,'bytes')
+          PY
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HymnPlayer-V8-arm64
+          name: HymnPlayer-V8.1-Bundled-arm64
           path: project/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
